@@ -56,7 +56,7 @@ async def check_fsub(client: Client, user_id: int):
             if member.status in [enums.ChatMemberStatus.BANNED, enums.ChatMemberStatus.LEFT]:
                 if not (ch.get("is_request") and await db.has_join_request(chat_id, user_id)):
                     not_joined.append(ch)
-                            except UserNotParticipant:
+        except UserNotParticipant:
             if not (ch.get("is_request") and await db.has_join_request(chat_id, user_id)):
                 not_joined.append(ch)
         except Exception as e:
