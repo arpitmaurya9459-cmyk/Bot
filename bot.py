@@ -49,20 +49,31 @@ async def has_perm(user_id: int, perm: str) -> bool:
 async def check_fsub(client: Client, user_id: int):
     fsubs = await db.get_fsubs()
     not_joined = []
+    allowed = {
+        enums.ChatMemberStatus.OWNER,
+        enums.ChatMemberStatus.ADMINISTRATOR,
+        enums.ChatMemberStatus.MEMBER,
+        enums.ChatMemberStatus.RESTRICTED,
+    }
     for ch in fsubs:
-        chat_id = ch["_id"]
+        chat_id = int(ch["_id"])
+        joined = False
         try:
             member = await client.get_chat_member(chat_id, user_id)
-            if member.status in [enums.ChatMemberStatus.BANNED, enums.ChatMemberStatus.LEFT]:
-                if not (ch.get("is_request") and await db.has_join_request(chat_id, user_id)):
-                    not_joined.append(ch)
+            if member.status in allowed:
+                joined = True
         except UserNotParticipant:
-            if not (ch.get("is_request") and await db.has_join_request(chat_id, user_id)):
-                not_joined.append(ch)
+            joined = False
         except Exception as e:
             print(f"[FSUB CHECK ERROR] chat_id={chat_id} user_id={user_id}: {e}")
+            joined = False
+
+        if not joined and ch.get("is_request"):
+            if await db.has_join_request(chat_id, user_id):
+                joined = True
+
+        if not joined:
             not_joined.append(ch)
-            
     return not_joined
 
 # --- TRACK JOIN REQUESTS ---
