@@ -160,7 +160,7 @@ async def add_admin_cmd(client: Client, message: Message):
     uid = int(message.command[1])
     perms = [p.strip() for p in message.command[2].split(",")]
     await db.add_admin(uid, perms)
-    @app.on_message(filters.command(["remadmin", "readmin"]) & filters.user(OWNER_ID))
+@app.on_message(filters.command(["remadmin", "readmin"]) & filters.user(OWNER_ID))
 async def rem_admin_cmd(client: Client, message: Message):
     if len(message.command) < 2:
         return await message.reply_text("Usage: `/readmin <user_id>`")
@@ -174,8 +174,6 @@ async def rem_admin_cmd(client: Client, message: Message):
     else:
         await message.reply_text(f"Admin `{uid}` DB mein nahi mila.")
         
-    await db.remove_admin(uid)
-    await message.reply_text(f"🗑 Admin `{uid}` removed.")
 
 # --- FSUB MANAGEMENT ---
 @app.on_message(filters.command("addfsub") & filters.private)
@@ -197,7 +195,7 @@ async def add_fsub_cmd(client: Client, message: Message):
         return await message.reply_text("❌ `chat_id` numeric hona chahiye (jaise `-1001234567890`).")
 
     title = message.command[2].replace("_", " ")
-    @app.on_message(filters.command("remfsub"))
+@app.on_message(filters.command("remfsub"))
 async def rem_fsub_cmd(client: Client, message: Message):
     if not message.from_user or not await has_perm(message.from_user.id, "fsub"):
         return
@@ -213,14 +211,6 @@ async def rem_fsub_cmd(client: Client, message: Message):
     else:
         await message.reply_text(f"Channel `{cid}` DB mein nahi mila.")
     
-@app.on_message(filters.command("remfsub"))
-async def rem_fsub_cmd(client: Client, message: Message):
-    if not await has_perm(message.from_user.id, "fsub"):
-        return
-    if len(message.command) < 2:
-        return await message.reply_text("Usage: `/remfsub <chat_id>`")
-    await db.remove_fsub(int(message.command[1]))
-    await message.reply_text("🗑 Force Sub channel removed.")
 @app.on_message(filters.command("listfsub"))
 async def list_fsub_cmd(client: Client, message: Message):
     if not message.from_user or not await has_perm(message.from_user.id, "fsub"):
