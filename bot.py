@@ -167,19 +167,34 @@ async def rem_admin_cmd(client: Client, message: Message):
     await message.reply_text(f"🗑 Admin `{uid}` removed.")
 
 # --- FSUB MANAGEMENT ---
-@app.on_message(filters.command("addfsub"))
+@app.on_message(filters.command("addfsub") & filters.private)
 async def add_fsub_cmd(client: Client, message: Message):
-    if not await has_perm(message.from_user.id, "fsub"):
+    if not message.from_user:
         return
-    # Usage: /addfsub -100123456789 "Channel Name" https://t.me/+xxxx
+    if not await has_perm(message.from_user.id, "fsub"):
+        return await message.reply_text("❌ Aapke paas `fsub` permission nahi hai.")
+
     if len(message.command) < 4:
-        return await message.reply_text("Usage: `/addfsub <chat_id> <title_no_space> <invite_link>`")
-    cid = int(message.command[1])
+        return await message.reply_text(
+            "Usage: `/addfsub <chat_id> <title_no_space> <invite_link>`\n"
+            "Example: `/addfsub -1001234567890 Main_Channel https://t.me/+xxxx`"
+        )
+
+    try:
+        cid = int(message.command[1])
+    except ValueError:
+        return await message.reply_text("❌ `chat_id` numeric hona chahiye (jaise `-1001234567890`).")
+
     title = message.command[2].replace("_", " ")
     link = message.command[3]
-    await db.add_fsub(cid, title, link, is_request=True)
-    await message.reply_text(f"✅ Force Sub added: **{title}** (`{cid}`)")
 
+    try:
+        await db.add_fsub(cid, title, link, is_request=True)
+    except Exception as e:
+        return await message.reply_text(f"❌ DB error: `{e}`")
+
+    await message.reply_text(f"✅ Force Sub added: **{title}** (`{cid}`)")
+    
 @app.on_message(filters.command("remfsub"))
 async def rem_fsub_cmd(client: Client, message: Message):
     if not await has_perm(message.from_user.id, "fsub"):
