@@ -109,11 +109,11 @@ async def send_channel_link(client: Client, message: Message, slug: str):
 
     try:
         # Generate temporary join-request link (valid for 10 mins)
-        link_obj = await client.create_chat_invite_link(
-            chat_id=ch["chat_id"],
-            creates_join_request=ch.get("is_req", True),
-            expire_date=int(time.time()) + 600
-        )
+                        link_obj = await client.create_chat_invite_link(
+                    chat_id=ch["chat_id"],
+                    creates_join_request=ch.get("is_req", True),
+                    expire_date=datetime.now(timezone.utc) + timedelta(minutes=10),
+                        )
         invite_url = link_obj.invite_link
     except Exception as e:
         return await message.reply_text(f"❌ Link generate karne mein error aaya (Bot ko Admin banayein): `{e}`")
