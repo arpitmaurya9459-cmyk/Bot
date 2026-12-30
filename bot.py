@@ -107,16 +107,16 @@ async def send_channel_link(client: Client, message: Message, slug: str):
     if not ch:
         return await message.reply_text("❌ Yeh link expire ho chuki hai ya exist nahi karti.")
 
-    try:        
-                # Generate temporary join-request link (valid for 10 mins)
-                link_obj = await client.create_chat_invite_link(
-                    chat_id=ch["chat_id"],
-                    creates_join_request=ch.get("is_req", True),
-                    expire_date=datetime.now(timezone.utc) + timedelta(minutes=10),
-                )
-                invite_url = link_obj.invite_link
-            except Exception as e:
-                return await message.reply_text(f"❌ Link generate karne mein error aaya (Bot ko Admin banayein): `{e}`")  
+        try:
+        # Generate temporary join-request link (valid for 10 mins)
+        link_obj = await client.create_chat_invite_link(
+            chat_id=ch["chat_id"],
+            creates_join_request=ch.get("is_req", True),
+            expire_date=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+        invite_url = link_obj.invite_link
+    except Exception as e:
+        return await message.reply_text(f"❌ Link generate karne mein error aaya (Bot ko Admin banayein): `{e}`")
 
     btn = InlineKeyboardMarkup([[InlineKeyboardButton(f"🔗 Join {ch['title']}", url=invite_url)]])
     caption = f"🎬 **{ch['title']}**\n\n⏳ *Yeh temporary link sirf 10 minute ke liye valid hai.*"
