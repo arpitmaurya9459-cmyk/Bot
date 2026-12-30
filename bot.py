@@ -200,16 +200,16 @@ async def rem_fsub_cmd(client: Client, message: Message):
     if not message.from_user or not await has_perm(message.from_user.id, "fsub"):
         return
     if len(message.command) < 2:
-        return await message.reply_text("Usage: `/remfsub <chat_id>`")
+        return await message.reply_text("Usage: /remfsub <chat_id>")
     try:
         cid = int(message.command[1])
     except ValueError:
-        return await message.reply_text("`chat_id` numeric hona chahiye.")
+        return await message.reply_text("chat_id numeric hona chahiye.")
     res = await db.remove_fsub(cid)
     if getattr(res, "deleted_count", 0):
-        await message.reply_text(f"Force Sub channel `{cid}` removed.")
+        await message.reply_text(f"Force Sub channel {cid} removed.")
     else:
-        await message.reply_text(f"Channel `{cid}` DB mein nahi mila.")
+        await message.reply_text(f"Channel {cid} DB mein nahi mila.")
     
 @app.on_message(filters.command("listfsub"))
 async def list_fsub_cmd(client: Client, message: Message):
