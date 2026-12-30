@@ -56,11 +56,13 @@ async def check_fsub(client: Client, user_id: int):
             if member.status in [enums.ChatMemberStatus.BANNED, enums.ChatMemberStatus.LEFT]:
                 if not (ch.get("is_request") and await db.has_join_request(chat_id, user_id)):
                     not_joined.append(ch)
-        except UserNotParticipant:
+                            except UserNotParticipant:
             if not (ch.get("is_request") and await db.has_join_request(chat_id, user_id)):
                 not_joined.append(ch)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"[FSUB CHECK ERROR] chat_id={chat_id} user_id={user_id}: {e}")
+            not_joined.append(ch)
+            
     return not_joined
 
 # --- TRACK JOIN REQUESTS ---
@@ -158,13 +160,20 @@ async def add_admin_cmd(client: Client, message: Message):
     uid = int(message.command[1])
     perms = [p.strip() for p in message.command[2].split(",")]
     await db.add_admin(uid, perms)
-    await message.reply_text(f"✅ Admin `{uid}` added with permissions: `{perms}`")
-
-@app.on_message(filters.command("remadmin") & filters.user(OWNER_ID))
+    @app.on_message(filters.command(["remadmin", "readmin"]) & filters.user(OWNER_ID))
 async def rem_admin_cmd(client: Client, message: Message):
     if len(message.command) < 2:
-        return await message.reply_text("Usage: `/remadmin <user_id>`")
-    uid = int(message.command[1])
+        return await message.reply_text("Usage: `/readmin <user_id>`")
+    try:
+        uid = int(message.command[1])
+    except ValueError:
+        return await message.reply_text("`user_id` numeric hona chahiye.")
+    res = await db.remove_admin(uid)
+    if getattr(res, "deleted_count", 0):
+        await message.reply_text(f"Admin `{uid}` removed.")
+    else:
+        await message.reply_text(f"Admin `{uid}` DB mein nahi mila.")
+        
     await db.remove_admin(uid)
     await message.reply_text(f"🗑 Admin `{uid}` removed.")
 
@@ -188,14 +197,21 @@ async def add_fsub_cmd(client: Client, message: Message):
         return await message.reply_text("❌ `chat_id` numeric hona chahiye (jaise `-1001234567890`).")
 
     title = message.command[2].replace("_", " ")
-    link = message.command[3]
-
+    @app.on_message(filters.command("remfsub"))
+async def rem_fsub_cmd(client: Client, message: Message):
+    if not message.from_user or not await has_perm(message.from_user.id, "fsub"):
+        return
+    if len(message.command) < 2:
+        return await message.reply_text("Usage: `/remfsub <chat_id>`")
     try:
-        await db.add_fsub(cid, title, link, is_request=True)
-    except Exception as e:
-        return await message.reply_text(f"❌ DB error: `{e}`")
-
-    await message.reply_text(f"✅ Force Sub added: **{title}** (`{cid}`)")
+        cid = int(message.command[1])
+    except ValueError:
+        return await message.reply_text("`chat_id` numeric hona chahiye.")
+    res = await db.remove_fsub(cid)
+    if getattr(res, "deleted_count", 0):
+        await message.reply_text(f"Force Sub channel `{cid}` removed.")
+    else:
+        await message.reply_text(f"Channel `{cid}` DB mein nahi mila.")
     
 @app.on_message(filters.command("remfsub"))
 async def rem_fsub_cmd(client: Client, message: Message):
@@ -205,6 +221,20 @@ async def rem_fsub_cmd(client: Client, message: Message):
         return await message.reply_text("Usage: `/remfsub <chat_id>`")
     await db.remove_fsub(int(message.command[1]))
     await message.reply_text("🗑 Force Sub channel removed.")
+@app.on_message(filters.command("listfsub"))
+async def list_fsub_cmd(client: Client, message: Message):
+    if not message.from_user or not await has_perm(message.from_user.id, "fsub"):
+        return
+    fsubs = await db.get_fsubs()
+    if not fsubs:
+        return await message.reply_text("Koi Force Sub channel saved nahi hai.")
+    lines = []
+    for i, ch in enumerate(fsubs, start=1):
+        cid = ch.get("_id")
+        title = ch.get("title", "Unknown")
+        req_flag = "Request" if ch.get("is_request") else "Normal"
+        lines.append(f"{i}. **{title}** — `{cid}` ({req_flag})")
+    await message.reply_text("**Saved FSub Channels:**\n" + "\n".join(lines))
 
 # --- CHANNEL LINK GENERATOR ---
 @app.on_message(filters.command("addch"))
