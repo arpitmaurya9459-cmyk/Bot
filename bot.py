@@ -107,7 +107,7 @@ async def send_channel_link(client: Client, message: Message, slug: str):
     if not ch:
         return await message.reply_text("❌ Yeh link expire ho chuki hai ya exist nahi karti.")
 
-              try:
+              try:        
                 # Generate temporary join-request link (valid for 10 mins)
                 link_obj = await client.create_chat_invite_link(
                     chat_id=ch["chat_id"],
