@@ -27,7 +27,7 @@ async def add_admin(user_id: int, perms: list):
     await admins_col.update_one({"_id": user_id}, {"$set": {"perms": perms}}, upsert=True)
 
 async def remove_admin(user_id: int):
-    await admins_col.delete_one({"_id": user_id})
+    return await admins_col.delete_one({"_id": user_id})
 
 async def get_admin(user_id: int):
     return await admins_col.find_one({"_id": user_id})
@@ -43,11 +43,21 @@ async def add_fsub(chat_id: int, title: str, invite_link: str, is_request: bool 
 async def get_fsubs():
     return [doc async for doc in fsub_col.find({})]
 
+async def get_fsub_channels():
+    channels = []
+    async for doc in fsub_col.find({}):
+        try:
+            channels.append(int(doc["_id"]))
+        except (KeyError, ValueError, TypeError):
+            continue
+    return channels
+
 async def remove_fsub(chat_id: int):
-    await fsub_col.delete_one({"_id": chat_id})
+    return await fsub_col.delete_one({"_id": int(chat_id)})
 
 async def save_join_request(chat_id: int, user_id: int):
     await requests_col.update_one(
+        
         {"chat_id": chat_id, "user_id": user_id},
         {"$set": {"chat_id": chat_id, "user_id": user_id}},
         upsert=True
