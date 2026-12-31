@@ -574,4 +574,15 @@ async def backup_cmd(client: Client, message: Message):
 
 @app.on_message(filters.command("restore") & filters.user(OWNER_ID))
 async def restore_cmd(client: Client, message: Message):
-    if not (message.reply_to_message and message.reply_t
+    if not message.reply_to_message or not message.reply_to_message.document:
+        return await message.reply_text("`bot_backup.json` file ko reply karke `/restore` bhejein.")
+    file_path = await message.reply_to_message.download()
+    with open(file_path, "r", encoding="utf-8") as f:
+        await db.import_backup(f.read())
+    os.remove(file_path)
+    await message.reply_text("✅ **Complete Data Restored Successfully!**")
+
+
+if __name__ == "__main__":
+    threading.Thread(target=run_web, daemon=True).start()
+    app.run()
