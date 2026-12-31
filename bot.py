@@ -2,6 +2,7 @@ import os
 import asyncio
 
 try:
+
     asyncio.get_event_loop()
 except RuntimeError:
     asyncio.set_event_loop(asyncio.new_event_loop())
@@ -11,7 +12,12 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from flask import Flask
 from pyrogram import Client, filters, enums
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, Message, CallbackQuery
+from pyrogram.types import (
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+    Message,
+    CallbackQuery,
+)
 from pyrogram.errors import UserNotParticipant, FloodWait
 
 import database as db
@@ -22,17 +28,26 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 OWNER_ID = int(os.environ.get("OWNER_ID", "0"))
 PORT = int(os.environ.get("PORT", 8080))
 
-app = Client("LinkBot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN, in_memory=True)
+app = Client(
+    "LinkBot",
+    api_id=API_ID,
+    api_hash=API_HASH,
+    bot_token=BOT_TOKEN,
+    in_memory=True,
+)
 
 # Keep-Alive Web Server for Render Free Tier
 web = Flask(__name__)
+
 
 @web.route("/")
 def home():
     return "Bot is Running 24/7!"
 
+
 def run_web():
     web.run(host="0.0.0.0", port=PORT)
+
 
 # Broadcast State
 broadcast_state = {"active": False, "paused": False, "cancelled": False}
@@ -44,6 +59,7 @@ ALLOWED_FSUB_STATUSES = {
     enums.ChatMemberStatus.RESTRICTED,
 }
 
+
 # --- PERMISSION CHECKER ---
 async def has_perm(user_id: int, perm: str) -> bool:
     if user_id == OWNER_ID:
@@ -54,13 +70,15 @@ async def has_perm(user_id: int, perm: str) -> bool:
     perms = admin.get("perms", [])
     return perm in perms or "all" in perms
 
+
 # --- FORCE SUB CHECKER ---
 async def _safe_resolve(client: Client, chat_id: int):
     try:
-        await client.resolve_peer(chat_id)
-        return True
-    except Exception:
-        return False
+        return await client.get_chat(chat_id)
+    except Exception as e:
+        print(f"[PEER RESOLVE ERR] {chat_id}: {e}")
+        return None
+
 
 async def check_fsub(client: Client, user_id: int):
     fsubs = await db.get_fsubs()
@@ -103,11 +121,13 @@ async def check_fsub(client: Client, user_id: int):
 
     return not_joined
 
+
 # --- TRACK JOIN REQUESTS ---
 @app.on_chat_join_request()
 async def on_join_req(client: Client, req):
     if req.chat and req.from_user:
         await db.save_join_request(int(req.chat.id), int(req.from_user.id))
+
 
 # --- START & DEEP-LINK HANDLER ---
 @app.on_message(filters.command("start") & filters.private)
@@ -123,9 +143,13 @@ async def start_cmd(client: Client, message: Message):
     if not_joined:
         buttons = []
         for ch in not_joined:
-            buttons.append([InlineKeyboardButton(f"📢 Join {ch['title']}", url=ch["link"])])
+            buttons.append(
+                [InlineKeyboardButton(f"📢 Join {ch['title']}", url=ch["link"])]
+            )
         cb_data = f"check_{payload}" if payload else "check_start"
-        buttons.append([InlineKeyboardButton("✅ Joined / Try Again", callback_data=cb_data)])
+        buttons.append(
+            [InlineKeyboardButton("✅ Joined / Try Again", callback_data=cb_data)]
+        )
         return await message.reply_text(
             "**⚠️ Pehle niche diye gaye sabhi channels join/request karein, uske baad hi aapko link milegi!**",
             reply_markup=InlineKeyboardMarkup(buttons),
@@ -137,7 +161,7 @@ async def start_cmd(client: Client, message: Message):
 
     start_msg = await db.get_setting(
         "start_msg",
-        "👋 **Welcome to the Link Provider Bot!**\n\nKisi bhi valid deep-link se aayein link paane ke liye."
+        "👋 **Welcome to the Link Provider Bot!**\n\nKisi bhi valid deep-link se aayein link paane ke liye.",
     )
     start_img = await db.get_setting("start_img", None)
 
@@ -146,22 +170,29 @@ async def start_cmd(client: Client, message: Message):
     else:
         await message.reply_text(start_msg)
 
+
 async def send_channel_link(client: Client, message: Message, slug: str):
     ch = await db.get_channel(slug)
     if not ch:
-        return await message.reply_text("uki hai ya exist nahi karti.")
+        return await message.reply_text(
+            " ho chuki hai ya exist nahi karti."
+        )
 
     try:
         link_obj = await client.create_chat_invite_link(
             chat_id=int(ch["chat_id"]),
             creates_join_request=ch.get("is_req", True),
-            expire_date=datetime.now(timezone.utc) + timedelta(minutes=10)
+            expire_date=datetime.now(timezone.utc) + timedelta(minutes=10),
         )
         invite_url = link_obj.invite_link
     except Exception as e:
-        return await message.reply_text(f"❌ Link generate karne mein error aaya (Bot ko Admin banayein): `{e}`")
+        return await message.reply_text(
+            f"❌ Link generate karne mein error aaya (Bot ko Admin banayein): `{e}`"
+        )
 
-    btn = InlineKeyboardMarkup([[InlineKeyboardButton(f"🔗 Join {ch['title']}", url=invite_url)]])
+    btn = InlineKeyboardMarkup(
+        [[InlineKeyboardButton(f"🔗 Join {ch['title']}", url=invite_url)]]
+    )
     caption = f"🎬 **{ch['title']}**\n\n⏳ *Yeh temporary link sirf 10 minute ke liye valid hai.*"
 
     pfp = ch.get("pfp")
@@ -171,18 +202,23 @@ async def send_channel_link(client: Client, message: Message, slug: str):
         else:
             fallback_img = await db.get_setting("start_img", None)
             if fallback_img:
-                await message.reply_photo(photo=fallback_img, caption=caption, reply_markup=btn)
+                await message.reply_photo(
+                    photo=fallback_img, caption=caption, reply_markup=btn
+                )
             else:
                 await message.reply_text(caption, reply_markup=btn)
     except Exception:
         await message.reply_text(caption, reply_markup=btn)
+
 
 @app.on_callback_query(filters.regex("^check_"))
 async def recheck_fsub(client: Client, cq: CallbackQuery):
     payload = cq.data.replace("check_", "", 1)
     not_joined = await check_fsub(client, cq.from_user.id)
     if not_joined:
-        return await cq.answer("❌ Aapne abhi tak saare channels join nahi kiye hain!", show_alert=True)
+        return await cq.answer(
+            " tak saare channels join nahi kiye hain!", show_alert=True
+        )
     try:
         await cq.message.delete()
     except Exception:
@@ -191,6 +227,7 @@ async def recheck_fsub(client: Client, cq: CallbackQuery):
         await start_cmd(client, cq.message)
     else:
         await send_channel_link(client, cq.message, payload)
+
 
 # --- ADMIN MANAGEMENT ---
 @app.on_message(filters.command("addadmin") & filters.user(OWNER_ID))
@@ -203,10 +240,13 @@ async def add_admin_cmd(client: Client, message: Message):
     try:
         uid = int(message.command[1])
     except ValueError:
-        return await message.reply_text("user_id` numeric hona chahiye.")
+        return await message.reply_text("❌ `user_id` numeric hona chahiye.")
     perms = [p.strip() for p in message.command[2].split(",") if p.strip()]
     await db.add_admin(uid, perms)
-    await message.reply_text(f"✅ Admin `{uid}` added with perms: `{', '.join(perms)}`")
+    await message.reply_text(
+        f"✅ Admin `{uid}` added with perms: `{', '.join(perms)}`"
+    )
+
 
 @app.on_message(filters.command(["remadmin", "readmin"]) & filters.user(OWNER_ID))
 async def rem_admin_cmd(client: Client, message: Message):
@@ -222,13 +262,14 @@ async def rem_admin_cmd(client: Client, message: Message):
     else:
         await message.reply_text(f"Admin `{uid}` DB mein nahi mila.")
 
+
 # --- FSUB MANAGEMENT ---
 @app.on_message(filters.command("addfsub") & filters.private)
 async def add_fsub_cmd(client: Client, message: Message):
     if not message.from_user:
         return
     if not await has_perm(message.from_user.id, "fsub"):
-        return await message.reply_text("fsub` permission nahi hai.")
+        return await message.reply_text("❌ Aapke paas `fsub` permission nahi hai.")
 
     parts = message.text.split()
     if len(parts) < 4:
@@ -240,7 +281,9 @@ async def add_fsub_cmd(client: Client, message: Message):
     try:
         cid = int(parts[1])
     except ValueError:
-        return await message.reply_text("_id` numeric hona chahiye (jaise `-1001234567890`).")
+        return await message.reply_text(
+            "❌ `chat_id` numeric hona chahiye (jaise `-1001234567890`)."
+        )
 
     title = parts[2].replace("_", " ").strip()
     invite_link = parts[3].strip()
@@ -248,7 +291,9 @@ async def add_fsub_cmd(client: Client, message: Message):
         return await message.reply_text("❌ Valid `https://t.me/...` invite link dein.")
 
     mode_arg = parts[4].lower() if len(parts) > 4 else ""
-    is_request = mode_arg in {"request", "req", "true", "1"} or ("+" in invite_link and mode_arg != "normal")
+    is_request = mode_arg in {"request", "req", "true", "1"} or (
+        "+" in invite_link and mode_arg != "normal"
+    )
 
     try:
         await client.resolve_peer(cid)
@@ -258,6 +303,7 @@ async def add_fsub_cmd(client: Client, message: Message):
     await db.add_fsub(cid, title, invite_link, is_request=is_request)
     mode_label = "Request" if is_request else "Normal"
     await message.reply_text(f"✅ FSub added: **{title}** (`{cid}`) — `{mode_label}`")
+
 
 @app.on_message(filters.command("remfsub"))
 async def rem_fsub_cmd(client: Client, message: Message):
@@ -275,6 +321,7 @@ async def rem_fsub_cmd(client: Client, message: Message):
     else:
         await message.reply_text(f"Channel {cid} DB mein nahi mila.")
 
+
 @app.on_message(filters.command("listfsub"))
 async def list_fsub_cmd(client: Client, message: Message):
     if not message.from_user or not await has_perm(message.from_user.id, "fsub"):
@@ -290,10 +337,13 @@ async def list_fsub_cmd(client: Client, message: Message):
         lines.append(f"{i}. **{title}** — `{cid}` ({req_flag})")
     await message.reply_text("**Saved FSub Channels:**\n" + "\n".join(lines))
 
+
 # --- CHANNEL LINK GENERATOR ---
 @app.on_message(filters.command("addch"))
 async def add_ch_cmd(client: Client, message: Message):
-    if not message.from_user or not await has_perm(message.from_user.id, "channels"):
+    if not message.from_user or not await has_perm(
+        message.from_user.id, "channels"
+    ):
         return
     if len(message.command) < 4:
         return await message.reply_text(
@@ -305,34 +355,53 @@ async def add_ch_cmd(client: Client, message: Message):
     except ValueError:
         return await message.reply_text("❌ `chat_id` numeric hona chahiye.")
     title = message.command[3].replace("_", " ")
-    pfp = message.reply_to_message.photo.file_id if (message.reply_to_message and message.reply_to_message.photo) else None
+    pfp = (
+        message.reply_to_message.photo.file_id
+        if (message.reply_to_message and message.reply_to_message.photo)
+        else None
+    )
     await db.save_channel(slug, cid, title, pfp)
     me = await client.get_me()
-    await message.reply_text(f"✅ Channel Link Saved!\n\n🔗 **Deep Link:** `https://t.me/{me.username}?start={slug}`")
+    await message.reply_text(
+        f"✅ Channel Link Saved!\n\n🔗 **Deep Link:** `https://t.me/{me.username}?start={slug}`"
+    )
+
 
 # --- CUSTOMIZATION ---
 @app.on_message(filters.command("setstartmsg"))
 async def set_start_msg(client: Client, message: Message):
-    if not message.from_user or not await has_perm(message.from_user.id, "settings"):
+    if not message.from_user or not await has_perm(
+        message.from_user.id, "settings"
+    ):
         return
     if not message.reply_to_message or not message.reply_to_message.text:
-        return await message.reply_text("Kisi text message ko reply karke `/setstartmsg` bhejein.")
+        return await message.reply_text(
+            "Kisi text message ko reply karke `/setstartmsg` bhejein."
+        )
     await db.set_setting("start_msg", message.reply_to_message.text.html)
     await message.reply_text("✅ Custom Start Message updated!")
 
+
 @app.on_message(filters.command("setstartimg"))
 async def set_start_img(client: Client, message: Message):
-    if not message.from_user or not await has_perm(message.from_user.id, "settings"):
+    if not message.from_user or not await has_perm(
+        message.from_user.id, "settings"
+    ):
         return
     if not (message.reply_to_message and message.reply_to_message.photo):
-        return await message.reply_text("Kisi photo ko reply karke `/setstartimg` bhejein.")
+        return await message.reply_text(
+            "Kisi photo ko reply karke `/setstartimg` bhejein."
+        )
     await db.set_setting("start_img", message.reply_to_message.photo.file_id)
     await message.reply_text("✅ Custom Start Image updated!")
+
 
 # --- BROADCAST WITH PAUSE / RESUME / CANCEL ---
 @app.on_message(filters.command("broadcast"))
 async def broadcast_cmd(client: Client, message: Message):
-    if not message.from_user or not await has_perm(message.from_user.id, "broadcast"):
+    if not message.from_user or not await has_perm(
+        message.from_user.id, "broadcast"
+    ):
         return
     if not message.reply_to_message:
         return await message.reply_text(
@@ -344,13 +413,18 @@ async def broadcast_cmd(client: Client, message: Message):
     users = await db.get_all_users()
     broadcast_state.update({"active": True, "paused": False, "cancelled": False})
 
-    controls = InlineKeyboardMarkup([[
-        InlineKeyboardButton("⏸ Pause", callback_data="bc_pause"),
-        InlineKeyboardButton("▶ Resume", callback_data="bc_resume"),
-        InlineKeyboardButton("❌ Cancel", callback_data="bc_cancel"),
-    ]])
+    controls = InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("⏸ Pause", callback_data="bc_pause"),
+                InlineKeyboardButton("▶ Resume", callback_data="bc_resume"),
+                InlineKeyboardButton("❌ Cancel", callback_data="bc_cancel"),
+            ]
+        ]
+    )
     status_msg = await message.reply_text(
-        f"📢 **Broadcast Started...**\nTotal Users: `{len(users)}`", reply_markup=controls
+        f"📢 **Broadcast Started...**\nTotal Users: `{len(users)}`",
+        reply_markup=controls,
     )
 
     done, success, failed = 0, 0, 0
@@ -384,6 +458,7 @@ async def broadcast_cmd(client: Client, message: Message):
         f"✅ **Broadcast Finished!**\nSuccess: `{success}` | Failed: `{failed}` | Total: `{done}/{len(users)}`"
     )
 
+
 @app.on_callback_query(filters.regex("^bc_"))
 async def bc_controls(client: Client, cq: CallbackQuery):
     if not await has_perm(cq.from_user.id, "broadcast"):
@@ -399,6 +474,7 @@ async def bc_controls(client: Client, cq: CallbackQuery):
         broadcast_state["paused"] = False
         await cq.answer("❌ Broadcast Cancelled")
 
+
 # --- BACKUP & RESTORE ---
 @app.on_message(filters.command("backup") & filters.user(OWNER_ID))
 async def backup_cmd(client: Client, message: Message):
@@ -407,15 +483,19 @@ async def backup_cmd(client: Client, message: Message):
     buf.name = "bot_backup.json"
     await message.reply_document(buf, caption="💾 **Complete Bot Backup**")
 
+
 @app.on_message(filters.command("restore") & filters.user(OWNER_ID))
 async def restore_cmd(client: Client, message: Message):
     if not (message.reply_to_message and message.reply_to_message.document):
-        return await message.reply_text("`bot_backup.json` file ko reply karke `/restore` bhejein.")
+        return await message.reply_text(
+            "`bot_backup.json` file ko reply karke `/restore` bhejein."
+        )
     file_path = await message.reply_to_message.download()
     with open(file_path, "r", encoding="utf-8") as f:
         await db.import_backup(f.read())
     os.remove(file_path)
     await message.reply_text("✅ **Complete Data Restored Successfully!**")
+
 
 if __name__ == "__main__":
     threading.Thread(target=run_web, daemon=True).start()
