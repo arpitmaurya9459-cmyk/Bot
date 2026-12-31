@@ -185,7 +185,7 @@ async def run_start_flow(client: Client, chat_id_target: int, user_id: int, payl
 
     start_msg = await db.get_setting(
         "start_msg",
-        "👋 **Jaldi bol kya kaam hai!**\n\nTere lover ne छोड़ diya kya 😂,
+        "👋 **Jaldi bol kya kaam hai!**",
     )
     start_img = await db.get_setting("start_img", None)
 
@@ -278,7 +278,7 @@ async def recheck_fsub(client: Client, cq: CallbackQuery):
     not_joined = await check_fsub(client, user_id)
     if not_joined:
         return await cq.answer(
-            "❌ Pehle saare channels join karlo mere ❤️babu❤️ mere 💋sona💋!", show_alert=True
+            "❌ Pehle saare required channels join/request karein!", show_alert=True
         )
 
     if cq.message:
