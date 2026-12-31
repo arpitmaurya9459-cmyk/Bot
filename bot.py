@@ -162,7 +162,13 @@ async def on_join_req(client: Client, req):
 
 
 # --- START & DEEP-LINK HANDLER ---
-async def run_start_flow(client: Client, chat_id_target: int, user_id: int, payload: str | None, reply_to: Message | None = None):
+async def run_start_flow(
+    client: Client,
+    chat_id_target: int,
+    user_id: int,
+    payload: str | None,
+    reply_to: Message | None = None,
+):
     await db.add_user(user_id)
 
     not_joined = await check_fsub(client, user_id)
@@ -185,7 +191,7 @@ async def run_start_flow(client: Client, chat_id_target: int, user_id: int, payl
 
     start_msg = await db.get_setting(
         "start_msg",
-        "👋 **Jaldi bol kya kaam hai!**",
+        "👋 **Jaldi bol kya kaam hai!**\n\nTere lover ne छोड़ diya kya 😂",
     )
     start_img = await db.get_setting("start_img", None)
 
@@ -215,11 +221,20 @@ async def start_cmd(client: Client, message: Message):
     )
 
 
-async def send_channel_link(client: Client, chat_id_target: int, slug: str, reply_to: Message | None = None):
+async def send_channel_link(
+    client: Client,
+    chat_id_target: int,
+    slug: str,
+    reply_to: Message | None = None,
+):
     ch = await db.get_channel(slug)
     if not ch:
         msg = "Channel link expire ho chuki hai ya exist nahi karti."
-        return await (reply_to.reply_text(msg) if reply_to else client.send_message(chat_id_target, msg))
+        return await (
+            reply_to.reply_text(msg)
+            if reply_to
+            else client.send_message(chat_id_target, msg)
+        )
 
     chat_id = int(ch["chat_id"])
     invite_url = None
@@ -240,15 +255,28 @@ async def send_channel_link(client: Client, chat_id_target: int, slug: str, repl
                 f"Channel `{chat_id}` mein bot ko **remove karke dobara Admin** (Invite Users permission on) banayein, "
                 "ya channel ID verify karein."
             )
-            return await (reply_to.reply_text(err) if reply_to else client.send_message(chat_id_target, err))
+            return await (
+                reply_to.reply_text(err)
+                if reply_to
+                else client.send_message(chat_id_target, err)
+            )
     except Exception as e:
         invite_url = ch.get("invite_link")
         if not invite_url:
             err = f"❌ Link generate karne mein error aaya (Bot ko Admin banayein): `{e}`"
-            return await (reply_to.reply_text(err) if reply_to else client.send_message(chat_id_target, err))
+            return await (
+                reply_to.reply_text(err)
+                if reply_to
+                else client.send_message(chat_id_target, err)
+            )
 
-    btn = InlineKeyboardMarkup([[InlineKeyboardButton(f"🔗 Join {ch['title']}", url=invite_url)]])
-    caption = f"🎬 **{ch['title']}**\n\n⏳ *Yeh temporary link sirf 10 minute ke liye valid hai.*"
+    btn = InlineKeyboardMarkup(
+        [[InlineKeyboardButton(f"🔗 Join {ch['title']}", url=invite_url)]]
+    )
+    caption = (
+        f"🎬 **{ch['title']}**\n\n"
+        "⏳ *Yeh temporary link sirf 10 minute ke liye valid hai.*"
+    )
 
     pfp = ch.get("pfp") or await db.get_setting("start_img", None)
     try:
@@ -256,7 +284,9 @@ async def send_channel_link(client: Client, chat_id_target: int, slug: str, repl
             if reply_to:
                 await reply_to.reply_photo(photo=pfp, caption=caption, reply_markup=btn)
             else:
-                await client.send_photo(chat_id_target, photo=pfp, caption=caption, reply_markup=btn)
+                await client.send_photo(
+                    chat_id_target, photo=pfp, caption=caption, reply_markup=btn
+                )
         else:
             if reply_to:
                 await reply_to.reply_text(caption, reply_markup=btn)
@@ -278,7 +308,8 @@ async def recheck_fsub(client: Client, cq: CallbackQuery):
     not_joined = await check_fsub(client, user_id)
     if not_joined:
         return await cq.answer(
-            "❌ Pehle saare required channels join/request karein!", show_alert=True
+            "❌ Pehle saare channels join karlo mere ❤️babu❤️ mere 💋sona💋!",
+            show_alert=True,
         )
 
     if cq.message:
@@ -420,7 +451,11 @@ async def add_ch_cmd(client: Client, message: Message):
     warmed = await warm_peer(client, cid)
     await db.save_channel(slug, cid, title, pfp)
     me = await client.get_me()
-    warn = "" if warmed else "\n⚠️ Peer abhi cache nahi hua; channel mein bot ko remove karke re-add karein."
+    warn = (
+        ""
+        if warmed
+        else "\n⚠️ Peer abhi cache nahi hua; channel mein bot ko remove karke re-add karein."
+    )
     await message.reply_text(
         f"✅ Channel Link Saved!\n\n🔗 **Deep Link:** `https://t.me/{me.username}?start={slug}`{warn}"
     )
@@ -432,7 +467,9 @@ async def set_start_msg(client: Client, message: Message):
     if not message.from_user or not await has_perm(message.from_user.id, "settings"):
         return
     if not message.reply_to_message or not message.reply_to_message.text:
-        return await message.reply_text("Kisi text message ko reply karke `/setstartmsg` bhejein.")
+        return await message.reply_text(
+            "Kisi text message ko reply karke `/setstartmsg` bhejein."
+        )
     await db.set_setting("start_msg", message.reply_to_message.text.html)
     await message.reply_text("✅ Custom Start Message updated!")
 
@@ -442,7 +479,9 @@ async def set_start_img(client: Client, message: Message):
     if not message.from_user or not await has_perm(message.from_user.id, "settings"):
         return
     if not (message.reply_to_message and message.reply_to_message.photo):
-        return await message.reply_text("Kisi photo ko reply karke `/setstartimg` bhejein.")
+        return await message.reply_text(
+            "Kisi photo ko reply karke `/setstartimg` bhejein."
+        )
     await db.set_setting("start_img", message.reply_to_message.photo.file_id)
     await message.reply_text("✅ Custom Start Image updated!")
 
@@ -535,15 +574,4 @@ async def backup_cmd(client: Client, message: Message):
 
 @app.on_message(filters.command("restore") & filters.user(OWNER_ID))
 async def restore_cmd(client: Client, message: Message):
-    if not (message.reply_to_message and message.reply_to_message.document):
-        return await message.reply_text(
-            "`bot_backup.json` file ko reply karke `/restore` bhejein."
-        )
-    file_path = await message.reply_to_message.download()
-    with open(file_path, "r", encoding="utf-8") as f:
-        await db.import_backup(f.read())
-    os.remove(file_path)
-    await message.reply_text("✅ **Complete Data Restored Successfully!**")
-
-
-if __name__ == "__main__"
+    if not (message.reply_to_message and message.reply_t
