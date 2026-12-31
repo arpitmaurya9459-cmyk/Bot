@@ -55,6 +55,8 @@ async def check_fsub(client: Client, user_id: int):
         enums.ChatMemberStatus.MEMBER,
         enums.ChatMemberStatus.RESTRICTED,
     }
+    peers_refreshed = False
+
     for ch in fsubs:
         chat_id = int(ch["_id"])
         joined = False
@@ -69,14 +71,21 @@ async def check_fsub(client: Client, user_id: int):
                     joined = True
             except UserNotParticipant:
                 joined = False
-            except Exception:
-                try:
-                    await client.get_chat(chat_id)
-                    member = await client.get_chat_member(chat_id, user_id)
-                    if member.status in allowed:
-                        joined = True
-                except Exception as retry_err:
-                    print(f"[FSUB CHECK ERROR] chat_id={chat_id} user_id={user_id}: {type(retry_err).__name__}: {retry_err}")
+            except Exception as e:
+                if "PEER_ID_INVALID" in str(e).upper() or "PEER ID INVALID" in str(e).upper():
+                    if not peers_refreshed:
+                        peers_refreshed = True
+                        try:
+                            async for _ in client.get_dialogs(limit=50):
+                                pass
+                            await client.resolve_peer(chat_id)
+                            member = await client.get_chat_member(chat_id, user_id)
+                            if member.status in allowed:
+                                joined = True
+                        except Exception as retry_err:
+                            print(f"[FSUB PEER ERROR] chat_id={chat_id} user_id={user_id}: {retry_err}")
+                else:
+                    print(f"[FSUB CHECK ERROR] chat_id={chat_id} user_id={user_id}: {e}")
 
         if not joined:
             not_joined.append(ch)
