@@ -174,13 +174,14 @@ async def start_cmd(client: Client, message: Message):
 async def send_channel_link(client: Client, message: Message, slug: str):
     ch = await db.get_channel(slug)
     if not ch:
-        return await message.reply_text(
-            " ho chuki hai ya exist nahi karti."
-        )
+        return await message.reply_text("Channel link expire ho chuki hai ya exist nahi karti.")
+
+    chat_id = int(ch["chat_id"])
 
     try:
+        await _safe_resolve(client, chat_id)
         link_obj = await client.create_chat_invite_link(
-            chat_id=int(ch["chat_id"]),
+            chat_id=chat_id,
             creates_join_request=ch.get("is_req", True),
             expire_date=datetime.now(timezone.utc) + timedelta(minutes=10),
         )
@@ -190,9 +191,7 @@ async def send_channel_link(client: Client, message: Message, slug: str):
             f"❌ Link generate karne mein error aaya (Bot ko Admin banayein): `{e}`"
         )
 
-    btn = InlineKeyboardMarkup(
-        [[InlineKeyboardButton(f"🔗 Join {ch['title']}", url=invite_url)]]
-    )
+    btn = InlineKeyboardMarkup([[InlineKeyboardButton(f"🔗 Join {ch['title']}", url=invite_url)]])
     caption = f"🎬 **{ch['title']}**\n\n⏳ *Yeh temporary link sirf 10 minute ke liye valid hai.*"
 
     pfp = ch.get("pfp")
@@ -202,9 +201,7 @@ async def send_channel_link(client: Client, message: Message, slug: str):
         else:
             fallback_img = await db.get_setting("start_img", None)
             if fallback_img:
-                await message.reply_photo(
-                    photo=fallback_img, caption=caption, reply_markup=btn
-                )
+                await message.reply_photo(photo=fallback_img, caption=caption, reply_markup=btn)
             else:
                 await message.reply_text(caption, reply_markup=btn)
     except Exception:
