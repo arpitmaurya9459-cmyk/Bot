@@ -178,7 +178,7 @@ async def send_channel_link(client: Client, message: Message, slug: str):
 
     chat_id = int(ch["chat_id"])
 
-         try:
+    try:
         try:
             await client.resolve_peer(chat_id)
         except Exception:
