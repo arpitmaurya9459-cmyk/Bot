@@ -22,7 +22,7 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 OWNER_ID = int(os.environ.get("OWNER_ID", "0"))
 PORT = int(os.environ.get("PORT", 8080))
 
-app = Client("LinkBot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
+app = Client("LinkBot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN, in_memory=True)
 
 # Keep-Alive Web Server for Render Free Tier
 web = Flask(__name__)
@@ -92,7 +92,7 @@ async def check_fsub(client: Client, user_id: int):
                     joined = True
             except UserNotParticipant:
                 joined = False
-            except Exception as e:
+                        except Exception as e:
                 err_text = str(e).upper()
                 if ("PEER_ID_INVALID" in err_text or "PEER ID INVALID" in err_text) and chat_id not in refreshed_chats:
                     refreshed_chats.add(chat_id)
@@ -103,9 +103,13 @@ async def check_fsub(client: Client, user_id: int):
                     except UserNotParticipant:
                         joined = False
                     except Exception as retry_err:
-                        print(f"[FSUB PEER ERROR] chat_id={chat_id} user_id={user_id}: {retry_err}")
+                        print(f"[FSUB PEER ERROR] chat_id={chat_id} user_id={user_id}: {retry_err!r}")
+                        if is_request and await db.has_join_request(chat_id, user_id):
+                            joined = True
                 else:
-                    print(f"[FSUB CHECK ERROR] chat_id={chat_id} user_id={user_id}: {e}")
+                    print(f"[FSUB CHECK ERROR] chat_id={chat_id} user_id={user_id}: {e!r}")
+                    if is_request and await db.has_join_request(chat_id, user_id):
+                        joined = True
 
         if not joined:
             not_joined.append(ch)
