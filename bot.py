@@ -118,7 +118,10 @@ async def check_fsub(client: Client, user_id: int):
     not_joined = []
 
     for ch in fsubs:
-        chat_id = int(ch["_id"])
+        raw_cid = ch.get("_id", ch.get("chat_id"))
+        if raw_cid is None:
+            continue
+        chat_id = int(raw_cid)
         is_request = bool(ch.get("is_request"))
         joined = False
 
@@ -134,6 +137,7 @@ async def check_fsub(client: Client, user_id: int):
                 joined = False
             except Exception as e:
                 err_text = str(e).upper()
+                print(f"[FSUB CHECK ERR] {chat_id} user={user_id}: {e}")
                 if "PEER_ID_INVALID" in err_text or "PEER ID INVALID" in err_text:
                     if await warm_peer(client, chat_id):
                         try:
@@ -143,10 +147,9 @@ async def check_fsub(client: Client, user_id: int):
                         except UserNotParticipant:
                             joined = False
                         except Exception:
-                            if is_request and await db.has_join_request(chat_id, user_id):
-                                joined = True
-                elif is_request and await db.has_join_request(chat_id, user_id):
-                    joined = True
+                            joined = False
+                else:
+                    joined = False
 
         if not joined:
             not_joined.append(ch)
