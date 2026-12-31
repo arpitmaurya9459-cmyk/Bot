@@ -58,19 +58,25 @@ async def check_fsub(client: Client, user_id: int):
     for ch in fsubs:
         chat_id = int(ch["_id"])
         joined = False
-        try:
-            member = await client.get_chat_member(chat_id, user_id)
-            if member.status in allowed:
-                joined = True
-        except UserNotParticipant:
-            joined = False
-        except Exception as e:
-            print(f"[FSUB CHECK ERROR] chat_id={chat_id} user_id={user_id}: {e}")
-            joined = False
 
-        if not joined and ch.get("is_request"):
-            if await db.has_join_request(chat_id, user_id):
-                joined = True
+        if ch.get("is_request") and await db.has_join_request(chat_id, user_id):
+            joined = True
+
+        if not joined:
+            try:
+                member = await client.get_chat_member(chat_id, user_id)
+                if member.status in allowed:
+                    joined = True
+            except UserNotParticipant:
+                joined = False
+            except Exception:
+                try:
+                    await client.get_chat(chat_id)
+                    member = await client.get_chat_member(chat_id, user_id)
+                    if member.status in allowed:
+                        joined = True
+                except Exception as retry_err:
+                    print(f"[FSUB CHECK ERROR] chat_id={chat_id} user_id={user_id}: {type(retry_err).__name__}: {retry_err}")
 
         if not joined:
             not_joined.append(ch)
