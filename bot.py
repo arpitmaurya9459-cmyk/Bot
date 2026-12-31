@@ -60,12 +60,15 @@ async def has_perm(user_id: int, perm: str) -> bool:
 
 # --- FORCE SUB CHECKER ---
 async def _try_refresh_and_get_member(client: Client, chat_id: int, user_id: int):
-    async for _ in client.get_dialogs(limit=50):
-        pass
-    try:
-        await client.resolve_peer(chat_id)
-    except Exception:
-        await client.get_chat(chat_id)
+    for fn in (
+        lambda: client.get_chat(chat_id),
+        lambda: client.resolve_peer(chat_id),
+    ):
+        try:
+            await fn()
+            break
+        except Exception:
+            pass
     return await client.get_chat_member(chat_id, user_id)
 
 
