@@ -178,8 +178,12 @@ async def send_channel_link(client: Client, message: Message, slug: str):
 
     chat_id = int(ch["chat_id"])
 
-    try:
-        await _safe_resolve(client, chat_id)
+         try:
+        try:
+            await client.resolve_peer(chat_id)
+        except Exception:
+            await client.get_chat(chat_id)
+
         link_obj = await client.create_chat_invite_link(
             chat_id=chat_id,
             creates_join_request=ch.get("is_req", True),
