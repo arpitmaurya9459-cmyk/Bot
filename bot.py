@@ -92,7 +92,7 @@ async def check_fsub(client: Client, user_id: int):
                     joined = True
             except UserNotParticipant:
                 joined = False
-                        except Exception as e:
+            except Exception as e:
                 err_text = str(e).upper()
                 if ("PEER_ID_INVALID" in err_text or "PEER ID INVALID" in err_text) and chat_id not in refreshed_chats:
                     refreshed_chats.add(chat_id)
