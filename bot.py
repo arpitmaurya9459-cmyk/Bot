@@ -161,7 +161,7 @@ async def start_cmd(client: Client, message: Message):
 
     start_msg = await db.get_setting(
         "start_msg",
-        "👋 **Welcome to the Link Provider Bot!**\n\nKisi bhi valid deep-link se aayein link paane ke liye.",
+        "👋 ** jaldi bol kya kaam hai laude!**\n\nTere lover ne छोड़ diya kya 😂.",
     )
     start_img = await db.get_setting("start_img", None)
 
@@ -217,7 +217,7 @@ async def recheck_fsub(client: Client, cq: CallbackQuery):
     not_joined = await check_fsub(client, cq.from_user.id)
     if not_joined:
         return await cq.answer(
-            " tak saare channels join nahi kiye hain!", show_alert=True
+            " 🖕sare channels join kar behen ke laude 😡", show_alert=True
         )
     try:
         await cq.message.delete()
